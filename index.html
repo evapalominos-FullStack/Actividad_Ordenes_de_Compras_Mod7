@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tienda — Órdenes de Compra</title>
+  <style>
+    /* ── Reset y base ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #0f1117;
+      --surface: #1a1d27;
+      --card:    #22263a;
+      --border:  #2e3350;
+      --accent:  #6c63ff;
+      --accent2: #00d4aa;
+      --danger:  #ff5e7e;
+      --text:    #e8eaf0;
+      --muted:   #8b90aa;
+      --radius:  12px;
+    }
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ── Layout ── */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      gap: 2rem;
+      height: 64px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    header h1 {
+      font-size: 1.2rem;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    nav { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    nav button {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 6px 16px;
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all .2s;
+    }
+    nav button:hover, nav button.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1rem;
+    }
+
+    /* ── Vista (cada página) ── */
+    .vista { display: none; }
+    .vista.activa { display: block; }
+
+    h2 {
+      font-size: 1.4rem;
+      margin-bottom: 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    /* ── Tarjetas grid ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 1rem;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem;
+    }
+    .card h3 { font-size: 0.95rem; margin-bottom: 0.4rem; }
+    .tag {
+      display: inline-block;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 20px;
+      background: var(--border);
+      color: var(--muted);
+    }
+    .tag.green { background: #1a3d30; color: var(--accent2); }
+    .tag.red   { background: #3d1a22; color: var(--danger);  }
+    .price { font-size: 1.1rem; font-weight: 700; color: var(--accent2); margin-top: 0.4rem; }
+
+    /* ── Tabla ── */
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th { text-align: left; color: var(--muted); font-weight: 500;
+         border-bottom: 1px solid var(--border); padding: 8px 12px; }
+    td { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    tr:last-child td { border-bottom: none; }
+    .table-wrap { background: var(--card); border: 1px solid var(--border);
+                  border-radius: var(--radius); overflow: hidden; }
+
+    /* ── Formularios ── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .form-row { display: flex; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; align-items: flex-end; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 4px; }
+    input, select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.9rem;
+      width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .field { flex: 1; min-width: 140px; }
+
+    button.btn {
+      background: var(--accent);
+      border: none;
+      color: #fff;
+      padding: 9px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: opacity .2s;
+      white-space: nowrap;
+    }
+    button.btn:hover { opacity: 0.85; }
+    button.btn.danger { background: var(--danger); }
+    button.btn.outline {
+      background: transparent;
+      border: 1px solid var(--accent);
+      color: var(--accent);
+    }
+
+    /* ── Lista de items en la orden ── */
+    .item-list { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1rem; }
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 0.85rem;
+    }
+    .item-row span { flex: 1; }
+    .item-row .qty { width: 60px; }
+    .total-box {
+      text-align: right;
+      font-size: 1.1rem;
+      color: var(--accent2);
+      font-weight: 700;
+      padding: 0.5rem 0;
+    }
+
+    /* ── Alertas ── */
+    .alerta {
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .alerta.ok    { background: #0e2e24; border: 1px solid #00d4aa44; color: var(--accent2); }
+    .alerta.error { background: #2e0e16; border: 1px solid #ff5e7e44; color: var(--danger);  }
+    .alerta.visible { display: block; }
+
+    /* ── Spinner ── */
+    .spinner { display:inline-block; width:18px; height:18px;
+      border: 2px solid var(--border); border-top-color: var(--accent);
+      border-radius: 50%; animation: spin .6s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .cargando { display: flex; gap: 0.75rem; align-items: center; color: var(--muted); padding: 2rem; }
+  </style>
+</head>
+<body>
+
+<!-- ──────────────── CABECERA / MENÚ ──────────────── -->
+<header>
+  <h1>🛒 Tienda</h1>
+  <nav>
+    <button class="active" onclick="mostrarVista('productos')">📦 Productos</button>
+    <button onclick="mostrarVista('ordenes')">📋 Órdenes</button>
+    <button onclick="mostrarVista('nueva-orden')">➕ Nueva Orden</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- ════════════════════════════════════════════
+       VISTA 1: LISTA DE PRODUCTOS
+  ════════════════════════════════════════════ -->
+  <section class="vista activa" id="vista-productos">
+    <h2>📦 Catálogo de Productos</h2>
+    <div id="grid-productos" class="grid">
+      <div class="cargando"><div class="spinner"></div> Cargando productos…</div>
+    </div>
+  </section>
+
+  <!-- ════════════════════════════════════════════
+       VISTA 2: ÓRDENES POR RUT
+  ════════════════════════════════════════════ -->
+  <section class="vista" id="vista-ordenes">
+    <h2>📋 Órdenes de un Cliente</h2>
+
+    <div class="form-card">
+      <div class="form-row">
+        <div class="field">
+          <label for="rut-busqueda">RUT del cliente</label>
+          <input id="rut-busqueda" placeholder="Ej: 12345678-9" />
+        </div>
+        <button class="btn" onclick="buscarOrdenes()">Buscar</button>
+      </div>
+    </div>
+
+    <div id="tabla-ordenes"></div>
+  </section>
+
+  <!-- ════════════════════════════════════════════
+       VISTA 3: CREAR NUEVA ORDEN
+  ════════════════════════════════════════════ -->
+  <section class="vista" id="vista-nueva-orden">
+    <h2>➕ Crear Nueva Orden</h2>
+
+    <!-- Paso 1: Datos del cliente -->
+    <div class="form-card">
+      <h3 style="margin-bottom:1rem; color:var(--muted); font-size:.85rem;">PASO 1 — Datos del cliente</h3>
+      <div class="form-row">
+        <div class="field">
+          <label for="orden-rut">RUT</label>
+          <input id="orden-rut" placeholder="Ej: 12345678-9" oninput="cargarDireccionesCliente()" />
+        </div>
+        <div class="field">
+          <label for="orden-fecha">Fecha de despacho</label>
+          <input id="orden-fecha" type="date" />
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="field">
+          <label for="orden-direccion">Dirección de despacho</label>
+          <select id="orden-direccion">
+            <option value="">— Ingresa un RUT primero —</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Paso 2: Agregar productos -->
+    <div class="form-card">
+      <h3 style="margin-bottom:1rem; color:var(--muted); font-size:.85rem;">PASO 2 — Productos</h3>
+      <div class="form-row">
+        <div class="field">
+          <label for="prod-select">Producto</label>
+          <select id="prod-select">
+            <option value="">— Seleccionar —</option>
+          </select>
+        </div>
+        <div class="field" style="max-width:100px">
+          <label for="prod-cantidad">Cantidad</label>
+          <input id="prod-cantidad" type="number" min="1" value="1" />
+        </div>
+        <button class="btn outline" onclick="agregarProducto()">+ Agregar</button>
+      </div>
+
+      <!-- Lista de productos seleccionados -->
+      <div id="items-orden" class="item-list"></div>
+      <div id="total-orden" class="total-box"></div>
+    </div>
+
+    <!-- Botón enviar -->
+    <button class="btn" style="width:100%; padding:12px; font-size:1rem;" onclick="crearOrden()">
+      🚀 Confirmar y Crear Orden
+    </button>
+
+    <!-- Mensaje de resultado -->
+    <div id="alerta-orden" class="alerta"></div>
+  </section>
+
+</main>
+
+<!-- ──────────────────────────────────────────────
+     JAVASCRIPT — toda la lógica del frontend
+────────────────────────────────────────────── -->
+<script>
+// ══════════════════════════════════════════════
+//  CONFIGURACIÓN
+// ══════════════════════════════════════════════
+const API = '/api';              // URL base del backend
+let todosLosProductos = [];      // caché de productos para el formulario
+let itemsOrden = [];             // productos que el usuario agregó a la orden
+
+// ══════════════════════════════════════════════
+//  NAVEGACIÓN — mostrar/ocultar vistas
+// ══════════════════════════════════════════════
+function mostrarVista(nombre) {
+  // Ocultamos todas las secciones
+  document.querySelectorAll('.vista').forEach(v => v.classList.remove('activa'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+
+  // Mostramos la seleccionada
+  document.getElementById('vista-' + nombre).classList.add('activa');
+
+  // Marcamos el botón activo (coincide por posición)
+  const botones = ['productos', 'ordenes', 'nueva-orden'];
+  const idx = botones.indexOf(nombre);
+  document.querySelectorAll('nav button')[idx].classList.add('active');
+
+  // Cargamos datos necesarios para cada vista
+  if (nombre === 'productos') cargarProductos();
+  if (nombre === 'nueva-orden') iniciarFormOrden();
+}
+
+// ══════════════════════════════════════════════
+//  UTILIDADES
+// ══════════════════════════════════════════════
+
+// Formatea número como precio en pesos chilenos
+const formatoPrecio = n => '$ ' + Number(n).toLocaleString('es-CL');
+
+// Hace un GET a la API y retorna los datos JSON
+async function fetchAPI(params) {
+  const url = `${API}?${new URLSearchParams(params)}`;
+  const resp = await fetch(url);
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.mensaje || 'Error al contactar el servidor');
+  }
+  return resp.json();
+}
+
+// ══════════════════════════════════════════════
+//  VISTA 1 — PRODUCTOS
+// ══════════════════════════════════════════════
+async function cargarProductos() {
+  const contenedor = document.getElementById('grid-productos');
+  contenedor.innerHTML = '<div class="cargando"><div class="spinner"></div> Cargando…</div>';
+
+  try {
+    const productos = await fetchAPI({ filtro: 'productos' });
+    todosLosProductos = productos; // guardamos en caché
+
+    if (productos.length === 0) {
+      contenedor.innerHTML = '<p style="color:var(--muted)">No hay productos disponibles.</p>';
+      return;
+    }
+
+    // Construimos una tarjeta por producto
+    contenedor.innerHTML = productos.map(p => `
+      <div class="card">
+        <h3>${p.nombre}</h3>
+        <p class="price">${formatoPrecio(p.precio)}</p>
+        <span class="tag ${p.existencias > 0 ? 'green' : 'red'}">
+          ${p.existencias > 0 ? `✓ Stock: ${p.existencias}` : '✗ Sin stock'}
+        </span>
+      </div>
+    `).join('');
+
+  } catch (err) {
+    contenedor.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+  }
+}
+
+// ══════════════════════════════════════════════
+//  VISTA 2 — ÓRDENES POR RUT
+// ══════════════════════════════════════════════
+async function buscarOrdenes() {
+  const rut = document.getElementById('rut-busqueda').value.trim();
+  const contenedor = document.getElementById('tabla-ordenes');
+
+  if (!rut) { contenedor.innerHTML = '<p style="color:var(--muted)">Ingresa un RUT para buscar.</p>'; return; }
+
+  contenedor.innerHTML = '<div class="cargando"><div class="spinner"></div> Buscando…</div>';
+
+  try {
+    const ordenes = await fetchAPI({ filtro: 'ordenes', rut });
+
+    if (ordenes.length === 0) {
+      contenedor.innerHTML = '<p style="color:var(--muted)">No se encontraron órdenes para ese RUT.</p>';
+      return;
+    }
+
+    contenedor.innerHTML = `
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID Orden</th>
+              <th>Fecha</th>
+              <th>Total</th>
+              <th>Despacho</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${ordenes.map(o => `
+              <tr>
+                <td>#${o.id_orden}</td>
+                <td>${new Date(o.fecha).toLocaleDateString('es-CL')}</td>
+                <td>${formatoPrecio(o.total)}</td>
+                <td>
+                  <button class="btn outline" style="padding:4px 12px; font-size:.8rem"
+                    onclick="verDespacho(${o.id_orden})">
+                    Ver despacho
+                  </button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      <div id="detalle-despacho" style="margin-top:1rem"></div>
+    `;
+
+  } catch (err) {
+    contenedor.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+  }
+}
+
+async function verDespacho(idOrden) {
+  const contenedor = document.getElementById('detalle-despacho');
+  contenedor.innerHTML = '<div class="cargando"><div class="spinner"></div></div>';
+
+  try {
+    const despacho = await fetchAPI({ filtro: 'despachos', orden: idOrden });
+    contenedor.innerHTML = `
+      <div class="form-card" style="font-size:.9rem">
+        <strong>🚚 Despacho de Orden #${idOrden}</strong><br><br>
+        📍 <b>${despacho.calle}</b>, ${despacho.ciudad}<br>
+        📅 Fecha despacho: ${new Date(despacho.fecha_despacho).toLocaleDateString('es-CL')}
+      </div>
+    `;
+  } catch (err) {
+    contenedor.innerHTML = `<p style="color:var(--danger)">${err.message}</p>`;
+  }
+}
+
+// ══════════════════════════════════════════════
+//  VISTA 3 — CREAR NUEVA ORDEN
+// ══════════════════════════════════════════════
+
+// Llama al cargar la vista para tener los productos listos
+async function iniciarFormOrden() {
+  itemsOrden = [];
+  renderizarItems();
+
+  // Fecha mínima = hoy
+  document.getElementById('orden-fecha').min = new Date().toISOString().split('T')[0];
+
+  // Si no teníamos productos en caché, los cargamos
+  if (todosLosProductos.length === 0) await cargarProductos();
+
+  // Llenamos el selector de productos
+  const select = document.getElementById('prod-select');
+  select.innerHTML = '<option value="">— Seleccionar —</option>' +
+    todosLosProductos.map(p =>
+      `<option value="${p.id_producto}" data-precio="${p.precio}" data-stock="${p.existencias}">
+        ${p.nombre} — ${formatoPrecio(p.precio)} (stock: ${p.existencias})
+      </option>`
+    ).join('');
+}
+
+// Cuando el usuario escribe el RUT, buscamos sus direcciones
+let timerRut;
+function cargarDireccionesCliente() {
+  clearTimeout(timerRut);
+  timerRut = setTimeout(async () => {
+    const rut = document.getElementById('orden-rut').value.trim();
+    const selectDir = document.getElementById('orden-direccion');
+    if (!rut) return;
+
+    try {
+      const dirs = await fetchAPI({ filtro: 'direcciones', rut });
+      if (dirs.length === 0) {
+        selectDir.innerHTML = '<option value="">Sin direcciones para este RUT</option>';
+        return;
+      }
+      selectDir.innerHTML = dirs.map(d =>
+        `<option value="${d.id_direccion}">${d.calle}, ${d.ciudad}</option>`
+      ).join('');
+    } catch { /* silencioso */ }
+  }, 500); // espera 500 ms después de que el usuario deje de escribir
+}
+
+// Agrega un producto a la lista local (no llama al servidor todavía)
+function agregarProducto() {
+  const select  = document.getElementById('prod-select');
+  const option  = select.options[select.selectedIndex];
+  const cantidad = parseInt(document.getElementById('prod-cantidad').value);
+
+  if (!select.value) return alert('Selecciona un producto');
+  if (!cantidad || cantidad < 1) return alert('Ingresa una cantidad válida');
+
+  const stock = parseInt(option.dataset.stock);
+  if (cantidad > stock) return alert(`Stock insuficiente. Disponible: ${stock}`);
+
+  // Verificamos si el producto ya está en la lista
+  const existe = itemsOrden.find(i => i.id_producto === parseInt(select.value));
+  if (existe) {
+    existe.cantidad += cantidad; // sumamos cantidad
+  } else {
+    itemsOrden.push({
+      id_producto:     parseInt(select.value),
+      nombre:          option.text.split(' — ')[0],
+      precio_unitario: parseFloat(option.dataset.precio),
+      cantidad,
+    });
+  }
+
+  renderizarItems();
+}
+
+// Redibuja la lista de productos y el total
+function renderizarItems() {
+  const contenedor = document.getElementById('items-orden');
+  const totalBox   = document.getElementById('total-orden');
+
+  if (itemsOrden.length === 0) {
+    contenedor.innerHTML = '<p style="color:var(--muted); font-size:.85rem">Aún no has agregado productos.</p>';
+    totalBox.innerHTML = '';
+    return;
+  }
+
+  contenedor.innerHTML = itemsOrden.map((item, idx) => `
+    <div class="item-row">
+      <span>${item.nombre}</span>
+      <span style="color:var(--muted)">${formatoPrecio(item.precio_unitario)} c/u</span>
+      <input class="qty" type="number" min="1" value="${item.cantidad}"
+        onchange="actualizarCantidad(${idx}, this.value)" />
+      <button class="btn danger" style="padding:4px 8px; font-size:.8rem"
+        onclick="quitarItem(${idx})">✕</button>
+    </div>
+  `).join('');
+
+  const total = itemsOrden.reduce((s, i) => s + i.precio_unitario * i.cantidad, 0);
+  totalBox.innerHTML = `Total estimado: ${formatoPrecio(total)}`;
+}
+
+function actualizarCantidad(idx, valor) {
+  itemsOrden[idx].cantidad = Math.max(1, parseInt(valor) || 1);
+  renderizarItems();
+}
+
+function quitarItem(idx) {
+  itemsOrden.splice(idx, 1);
+  renderizarItems();
+}
+
+// ── Enviar la orden al backend ─────────────────────────────
+async function crearOrden() {
+  const rut          = document.getElementById('orden-rut').value.trim();
+  const id_direccion = document.getElementById('orden-direccion').value;
+  const fecha        = document.getElementById('orden-fecha').value;
+  const alerta       = document.getElementById('alerta-orden');
+
+  // Validaciones en el frontend antes de enviar
+  if (!rut)          return mostrarAlerta(alerta, 'error', 'Ingresa el RUT del cliente.');
+  if (!id_direccion) return mostrarAlerta(alerta, 'error', 'Selecciona una dirección de despacho.');
+  if (!fecha)        return mostrarAlerta(alerta, 'error', 'Selecciona la fecha de despacho.');
+  if (itemsOrden.length === 0) return mostrarAlerta(alerta, 'error', 'Agrega al menos un producto.');
+
+  // Armamos el objeto que enviaremos como body del POST
+  const body = {
+    rut,
+    id_direccion: parseInt(id_direccion),
+    fecha_despacho: fecha,
+    productos: itemsOrden.map(i => ({
+      id_producto: i.id_producto,
+      cantidad:    i.cantidad,
+    })),
+  };
+
+  mostrarAlerta(alerta, '', ''); // limpiar alerta anterior
+
+  try {
+    const resp = await fetch('/api/orden', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(body),
+    });
+
+    const data = await resp.json();
+
+    if (resp.ok) {
+      // Éxito → mostramos mensaje verde y limpiamos el formulario
+      mostrarAlerta(alerta, 'ok',
+        `✅ ${data.mensaje} — Orden #${data.orden.id_orden} creada por ${formatoPrecio(data.orden.total)}`
+      );
+      itemsOrden = [];
+      renderizarItems();
+      await cargarProductos(); // actualizamos el stock en el catálogo
+    } else {
+      // Error de negocio (409) o del servidor
+      mostrarAlerta(alerta, 'error', `❌ ${data.mensaje}`);
+    }
+
+  } catch (err) {
+    mostrarAlerta(alerta, 'error', 'No se pudo conectar con el servidor.');
+  }
+}
+
+function mostrarAlerta(el, tipo, texto) {
+  el.className = 'alerta';
+  el.textContent = texto;
+  if (tipo && texto) {
+    el.classList.add(tipo, 'visible');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  INICIO — cargamos productos al abrir
+// ══════════════════════════════════════════════
+cargarProductos();
+</script>
+</body>
+</html>
